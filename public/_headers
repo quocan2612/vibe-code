@@ -1,2 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+/admin
+  X-Robots-Tag: noindex
+  X-Frame-Options: DENY
 /admin.html
   X-Robots-Tag: noindex
+  X-Frame-Options: DENY
