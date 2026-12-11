@@ -20,3 +20,8 @@ Chưa lưu lần nào thì trang bán hàng dùng `public/products.json` (dữ l
 - Ảnh và danh sách lưu trong KV. Ảnh cũ không còn dùng sẽ không tự xóa.
 - Cần cấu hình KV, nếu thiếu, trang quản trị báo lỗi "chưa được cấu hình".
 - Tắt hoặc đổi mật khẩu: sửa biến `ADMIN_PASS` rồi deploy lại.
+
+## Đơn hàng
+- Khách bấm "Gửi đơn hàng" thì đơn được lưu vào KV (giá và tên món lấy từ máy chủ). Xem trong `/admin` > tab **Đơn hàng**.
+- Admin đang mở sẽ kiểm tra đơn mới mỗi 30 giây: hiện số đỏ trên tab, thanh thông báo, tiếng "ting" và thông báo của trình duyệt (bấm "Bật thông báo trên máy này"). Đóng trang admin thì không có thông báo, cần thêm kênh như Telegram.
+- Mỗi khách đặt tối đa 5 đơn trong 10 phút (chống spam).

@@ -45,6 +45,13 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .err{color:var(--red);font-size:13px;min-height:18px}.hint{color:var(--mute);font-size:13px;min-height:18px}
 :focus-visible{outline:3px solid #f2b705;outline-offset:2px}
 @media(min-width:640px){.row{grid-template-columns:56px 1fr auto auto}.ac{grid-column:auto}}
+.tabs{display:flex;gap:8px;margin:14px 0 0}.tab{border-radius:999px}.tab[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tab b{background:var(--red);color:#fff;border-radius:999px;padding:0 8px;margin-left:6px;font-size:12px}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}.oc.new{border-color:var(--red);border-width:2px}
+.oh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.oh a{color:inherit;text-decoration:underline}
+.bd{margin-left:auto;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}.bn{background:var(--red);color:#fff}.bd2{background:var(--line);color:var(--mute)}
+.om{color:var(--mute);font-size:13px;margin:4px 0}.od{font-size:14px;margin:6px 0}.od ul{margin:4px 0;padding-left:18px}
+#nb{cursor:pointer;position:sticky;top:66px;z-index:9}
 </style>
 </head>
 <body>
@@ -61,13 +68,22 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 <div id="app" hidden>
 <header><div class="wrap">
 <h1>Quản trị · Thành Trung</h1>
-<button id="addP">+ Sản phẩm</button><button id="addS">+ Dịch vụ</button><button class="pri" id="sv">Lưu lên website</button><button id="out">Đăng xuất</button>
+<span id="hbtns" style="display:contents"><button id="addP">+ Sản phẩm</button><button id="addS">+ Dịch vụ</button><button class="pri" id="sv">Lưu lên website</button></span><button id="out">Đăng xuất</button>
 </div></header>
 <main class="wrap">
+<div class="tabs"><button class="tab" id="tp" aria-pressed="true">Sản phẩm</button><button class="tab" id="to" aria-pressed="false">Đơn hàng <b id="ob" hidden></b></button></div>
+<div class="note ok" id="nb" role="status" hidden></div>
+<div id="vp">
 <div class="note" id="note">Đang tải dữ liệu…</div>
 <div class="chips" id="chips"></div>
 <div id="list"></div>
 <div class="tools"><button id="bk">Tải bản sao lưu (products.json)</button></div>
+</div>
+<div id="vo" hidden>
+<div class="note" id="on">Đang tải đơn hàng…</div>
+<div class="tools" style="margin:0 0 12px"><button id="ref">Làm mới</button><button id="notif">🔔 Bật thông báo trên máy này</button></div>
+<div id="ol"></div>
+</div>
 </main>
 </div>
 
@@ -100,12 +116,12 @@ function api(path,o){o=o||{};o.credentials="same-origin";
  return fetch(path,o).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
   if(!r.ok){if(r.status===401&&path!=="/api/login"&&path!=="/api/session")showLogin();var e=new Error(j.error||("Lỗi "+r.status));e.status=r.status;throw e}
   return j})})}
-function showLogin(msg){$("app").hidden=true;$("login").hidden=false;$("lerr").textContent=msg||"";$("lu").focus()}
+function showLogin(msg){stopPoll();$("app").hidden=true;$("login").hidden=false;$("lerr").textContent=msg||"";$("lu").focus()}
 function showApp(){$("login").hidden=true;$("app").hidden=false}
 function boot(){
  api("/api/session").then(load).catch(function(e){
   showLogin(e.status===401?"":(e.status===404||e.status===405?"Máy chủ (Functions) chưa chạy ở địa chỉ này. Dự án phải là loại Pages, thư mục functions nằm ở gốc kho và đã deploy lại.":e.status?e.message:"Không kết nối được máy chủ. Hãy mở trang này từ địa chỉ website đã deploy trên Cloudflare."))})}
-function load(){return api("/api/products").then(function(j){S=Array.isArray(j)?j:[];dirty=false;showApp();note("Đã mở danh sách đang chạy trên website.","ok");render()})}
+function load(){return api("/api/products").then(function(j){S=Array.isArray(j)?j:[];dirty=false;showApp();note("Đã mở danh sách đang chạy trên website.","ok");render();startPoll()})}
 function render(){
  var cs=["Tất cả"];S.forEach(function(x){if(cs.indexOf(x.c)<0)cs.push(x.c)});
  if(cs.indexOf(cat)<0)cat="Tất cả";
@@ -184,6 +200,58 @@ $("lf").addEventListener("submit",function(e){
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeF()});
 window.addEventListener("beforeunload",function(e){if(dirty){e.preventDefault();e.returnValue=""}});
+var OT=null,lastNew=null,view="p",OL=[];
+function vnd(n){return Number(n).toLocaleString("vi-VN")+" đ"}
+function fmt(t){try{return new Date(t).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}catch(e){return t}}
+function setTab(v){view=v;$("vp").hidden=v!=="p";$("vo").hidden=v!=="o";$("hbtns").hidden=v!=="p";$("tp").setAttribute("aria-pressed",v==="p");$("to").setAttribute("aria-pressed",v==="o");if(v==="o"){$("nb").hidden=true;loadOrders()}}
+function badge(n){var b=$("ob");b.hidden=!n;b.textContent=n;document.title=(n?"("+n+") ":"")+"Quản trị – Điện Máy Thành Trung"}
+function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(a.currentTime+.35)}catch(e){}}
+function alertNew(n,d){
+ var e=$("nb");e.textContent="🔔 Có "+d+" đơn hàng mới! Đang có "+n+" đơn chưa xử lý. (bấm để ẩn)";e.hidden=false;beep();
+ try{if(window.Notification&&Notification.permission==="granted")new Notification("Đơn hàng mới",{body:"Có "+d+" đơn mới tại Điện Máy Thành Trung"})}catch(x){}
+ if(view==="o")loadOrders()}
+function poll(){
+ api("/api/orders?summary=1").then(function(j){
+  var n=j.newCount||0;badge(n);
+  if(lastNew!==null&&n>lastNew)alertNew(n,n-lastNew);
+  else if(lastNew===null&&n>0){var e=$("nb");e.textContent="Có "+n+" đơn chưa xử lý. Bấm tab “Đơn hàng” để xem. (bấm để ẩn)";e.hidden=false}
+  lastNew=n}).catch(function(){})}
+function startPoll(){if(OT)return;lastNew=null;poll();OT=setInterval(poll,30000)}
+function stopPoll(){if(OT){clearInterval(OT);OT=null}}
+function loadOrders(){
+ $("on").textContent="Đang tải đơn hàng…";
+ api("/api/orders").then(function(j){
+  OL=j.orders||[];badge(j.newCount||0);lastNew=j.newCount||0;
+  $("on").textContent=OL.length?("Hiển thị "+OL.length+" đơn gần nhất"+(j.more?" (còn đơn cũ hơn)":"")+". Chưa xử lý: "+(j.newCount||0)+"."):"Chưa có đơn hàng nào.";
+  renderOrders()}).catch(function(e){$("on").textContent="Không tải được đơn hàng: "+e.message})}
+function renderOrders(){
+ $("ol").innerHTML=OL.map(function(o){var nw=o.s==="new",i=esc(o.id);
+  return'<div class="oc'+(nw?' new':'')+'"><div class="oh"><b>'+esc(o.n)+'</b> · <a href="tel:'+esc(o.ph)+'">'+esc(o.ph)+'</a><span class="bd '+(nw?'bn':'bd2')+'">'+(nw?'Mới':'Đã xử lý')+'</span></div>'+
+  '<div class="om">'+esc(fmt(o.t))+' · <b>'+vnd(o.tot)+'</b> · Mã #'+esc(o.code)+'</div><div class="od" id="od-'+i+'"></div>'+
+  '<div class="ac"><button data-od="'+i+'">Chi tiết</button><button data-os="'+(nw?'done':'new')+':'+i+'">'+(nw?'Đã xử lý':'Mở lại')+'</button><button class="del" data-ox="'+i+'">Xóa</button></div></div>'}).join("")}
+function detail(id){
+ var el=$("od-"+id);if(el.textContent){el.textContent="";return}
+ el.textContent="Đang tải…";
+ api("/api/orders?id="+encodeURIComponent(id)).then(function(o){
+  el.innerHTML='📍 '+esc(o.ad)+'<ul>'+o.items.map(function(x){return'<li>'+esc(x.n)+' × '+x.q+' — '+vnd(x.p*x.q)+'</li>'}).join("")+'</ul>'
+ }).catch(function(e){el.textContent=e.message})}
+function setStatus(id,s){api("/api/orders?id="+encodeURIComponent(id),{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({status:s})}).then(loadOrders).catch(function(e){$("on").textContent=e.message})}
+function askNotif(){
+ if(!window.Notification){$("on").textContent="Trình duyệt này không hỗ trợ thông báo.";return}
+ Notification.requestPermission().then(function(p){$("notif").textContent=p==="granted"?"🔔 Đã bật thông báo":"🔕 Trình duyệt đang chặn thông báo"})}
+$("nb").addEventListener("click",function(){this.hidden=true});
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest("button"):null;if(!b)return;var d=b.dataset||{};
+ if(b.id==="tp")setTab("p");
+ else if(b.id==="to")setTab("o");
+ else if(b.id==="ref")loadOrders();
+ else if(b.id==="notif")askNotif();
+ else if(d.od)detail(d.od);
+ else if(d.os){var p=d.os.split(":");setStatus(p[1],p[0])}
+ else if(d.ox){
+  if(b.dataset.arm){api("/api/orders?id="+encodeURIComponent(d.ox),{method:"DELETE"}).then(loadOrders).catch(function(x){$("on").textContent=x.message})}
+  else{b.dataset.arm=1;b.textContent="Bấm lại để xóa";setTimeout(function(){if(b.isConnected){delete b.dataset.arm;b.textContent="Xóa"}},3000)}}
+});
 boot();
 </script>
 </body>

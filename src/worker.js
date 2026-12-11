@@ -4,10 +4,11 @@ import * as logout from "../functions/api/logout.js";
 import * as sess from "../functions/api/session.js";
 import * as products from "../functions/api/products.js";
 import * as upload from "../functions/api/upload.js";
+import * as orders from "../functions/api/orders.js";
 import * as img from "../functions/api/img/[id].js";
 
-const METHOD = { GET: "onRequestGet", POST: "onRequestPost", PUT: "onRequestPut" };
-const ROUTES = { "/api/login": login, "/api/logout": logout, "/api/session": sess, "/api/products": products, "/api/upload": upload };
+const METHOD = { GET: "onRequestGet", POST: "onRequestPost", PUT: "onRequestPut", DELETE: "onRequestDelete" };
+const ROUTES = { "/api/login": login, "/api/logout": logout, "/api/session": sess, "/api/products": products, "/api/upload": upload, "/api/orders": orders };
 
 export default {
   async fetch(request, env, ctx) {
