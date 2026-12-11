@@ -1,0 +1,12 @@
+{
+  "name": "vibe-code",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-10-01",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [{ "binding": "STORE" }]
+}
