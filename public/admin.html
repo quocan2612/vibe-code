@@ -104,7 +104,7 @@ function showLogin(msg){$("app").hidden=true;$("login").hidden=false;$("lerr").t
 function showApp(){$("login").hidden=true;$("app").hidden=false}
 function boot(){
  api("/api/session").then(load).catch(function(e){
-  showLogin(e.status===401?"":(e.status?e.message:"Không kết nối được máy chủ. Hãy mở trang này từ địa chỉ website đã deploy trên Cloudflare."))})}
+  showLogin(e.status===401?"":(e.status===404||e.status===405?"Máy chủ (Functions) chưa chạy ở địa chỉ này. Dự án phải là loại Pages, thư mục functions nằm ở gốc kho và đã deploy lại.":e.status?e.message:"Không kết nối được máy chủ. Hãy mở trang này từ địa chỉ website đã deploy trên Cloudflare."))})}
 function load(){return api("/api/products").then(function(j){S=Array.isArray(j)?j:[];dirty=false;showApp();note("Đã mở danh sách đang chạy trên website.","ok");render()})}
 function render(){
  var cs=["Tất cả"];S.forEach(function(x){if(cs.indexOf(x.c)<0)cs.push(x.c)});

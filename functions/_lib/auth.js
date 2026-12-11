@@ -6,8 +6,16 @@ const hkey = (s) => crypto.subtle.importKey("raw", E.encode(s), { name: "HMAC", 
 export const json = (o, status = 200, h = {}) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...h } });
 
-export const configured = (env) =>
-  !!(env.STORE && env.ADMIN_USER && env.ADMIN_PASS && env.SESSION_SECRET && env.SESSION_SECRET.length >= 16);
+export const missing = (env) =>
+  [
+    !env.STORE && "binding KV tên STORE",
+    !env.ADMIN_USER && "biến ADMIN_USER",
+    !env.ADMIN_PASS && "biến ADMIN_PASS",
+    !env.SESSION_SECRET ? "biến SESSION_SECRET" : env.SESSION_SECRET.length < 16 && "SESSION_SECRET (cần từ 16 ký tự)",
+  ].filter(Boolean);
+export const configured = (env) => missing(env).length === 0;
+export const notConfigured = (env) =>
+  json({ error: "Máy chủ chưa cấu hình, còn thiếu: " + missing(env).join(", ") + ". Thêm xong nhớ deploy lại." }, 500);
 
 export async function safeEqual(a, b) {
   const [x, y] = await Promise.all([a, b].map(async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", E.encode(s)))));
@@ -38,7 +46,7 @@ export async function session(request, env) {
 
 // Trả về Response lỗi nếu chưa đủ điều kiện, null nếu hợp lệ.
 export async function requireAuth(request, env) {
-  if (!configured(env)) return json({ error: "Máy chủ chưa được cấu hình (KV, tài khoản, khóa phiên)." }, 500);
+  if (!configured(env)) return notConfigured(env);
   if (!(await session(request, env))) return json({ error: "Chưa đăng nhập." }, 401);
   const o = request.headers.get("origin");
   if (o && new URL(o).host !== new URL(request.url).host) return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
